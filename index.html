@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f1">
+    <meta name="description" content="Ricky is a friendly AI helper for everyday questions, writing, and planning.">
+    <title>Ricky — your everyday helper</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Ricky home">
+          <span class="brand-mark" aria-hidden="true">r</span>
+          <span>ricky</span>
+        </a>
+        <span class="status"><span class="status-dot"></span> Here to help</span>
+      </header>
+
+      <section class="conversation" aria-labelledby="welcome-title">
+        <div class="welcome" id="welcome">
+          <p class="eyebrow">A little help for your day</p>
+          <h1 id="welcome-title">Hi, Natacha.<br>What can I help with?</h1>
+          <p class="intro">Ask a question, work through an idea, or get a hand with the words.</p>
+          <div class="suggestions" aria-label="Try asking">
+            <button type="button" class="suggestion" data-prompt="Help me plan my day.">Help me plan my day <span aria-hidden="true">↗</span></button>
+            <button type="button" class="suggestion" data-prompt="Can you help me write a clear, friendly message?">Write a message <span aria-hidden="true">↗</span></button>
+            <button type="button" class="suggestion" data-prompt="Explain something to me in simple terms.">Explain something simply <span aria-hidden="true">↗</span></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite" aria-label="Conversation"></div>
+      </section>
+
+      <section class="composer-area" aria-label="Send a message">
+        <label class="access-label" for="access-code">Private access code</label>
+        <input id="access-code" class="access-code" type="password" autocomplete="off" placeholder="Enter the access code" aria-describedby="privacy-note">
+        <form class="composer" id="chat-form">
+          <label class="visually-hidden" for="message-input">Your message</label>
+          <textarea id="message-input" rows="1" maxlength="2000" placeholder="Message Ricky..." required></textarea>
+          <button class="send-button" id="send-button" type="submit" aria-label="Send message">
+            <span aria-hidden="true">↑</span>
+          </button>
+        </form>
+        <p class="fine-print" id="privacy-note">Your conversation stays in this browser session. Avoid sharing passwords or sensitive personal information.</p>
+        <p class="fine-print">Ricky can make mistakes. Check important information.</p>
+      </section>
+    </main>
+  </body>
+</html>

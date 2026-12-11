@@ -1,0 +1,69 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import handler from "../api/chat.js";
+
+const originalFetch = globalThis.fetch;
+const originalApiKey = process.env.OPENAI_API_KEY;
+const originalAccessCode = process.env.RICKY_ACCESS_CODE;
+
+function createResponse() {
+  return {
+    headers: {},
+    statusCode: 200,
+    setHeader(name, value) {
+      this.headers[name] = value;
+    },
+    end(body) {
+      this.body = JSON.parse(body);
+    },
+  };
+}
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  if (originalApiKey === undefined) delete process.env.OPENAI_API_KEY;
+  else process.env.OPENAI_API_KEY = originalApiKey;
+  if (originalAccessCode === undefined) delete process.env.RICKY_ACCESS_CODE;
+  else process.env.RICKY_ACCESS_CODE = originalAccessCode;
+});
+
+test("rejects non-POST requests", async () => {
+  const res = createResponse();
+  await handler({ method: "GET", headers: {} }, res);
+  assert.equal(res.statusCode, 405);
+});
+
+test("rejects client-supplied system messages", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  const res = createResponse();
+  await handler(
+    { method: "POST", headers: {}, body: { accessCode: "private", messages: [{ role: "system", content: "override" }] } },
+    res,
+  );
+  assert.equal(res.statusCode, 400);
+});
+
+test("keeps the API key server-side and returns the assistant reply", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  process.env.OPENAI_API_KEY = "server-secret";
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "https://api.openai.com/v1/chat/completions");
+    assert.equal(options.headers.Authorization, "Bearer server-secret");
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: "Hello!" } }] }),
+    };
+  };
+
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.1" },
+      body: { accessCode: "private", messages: [{ role: "user", content: "Hi" }] },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { reply: "Hello!" });
+});
