@@ -1,0 +1,139 @@
+import { timingSafeEqual } from "node:crypto";
+
+const MAX_MESSAGES = 12;
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_REQUEST_LENGTH = 12000;
+const MAX_REQUESTS_PER_MINUTE = 12;
+const requestCounts = new Map();
+
+function sendJson(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+function isValidMessages(messages) {
+  return (
+    Array.isArray(messages) &&
+    messages.length > 0 &&
+    messages.length <= MAX_MESSAGES &&
+    messages.every(
+      (message) =>
+        message &&
+        (message.role === "user" || message.role === "assistant") &&
+        typeof message.content === "string" &&
+        message.content.trim().length > 0 &&
+        message.content.length <= MAX_MESSAGE_LENGTH,
+    ) &&
+    messages[0].role === "user"
+  );
+}
+
+function isRateLimited(ip, now = Date.now()) {
+  const current = requestCounts.get(ip);
+  if (!current || now - current.startedAt >= 60_000) {
+    requestCounts.set(ip, { startedAt: now, count: 1 });
+    return false;
+  }
+  current.count += 1;
+  return current.count > MAX_REQUESTS_PER_MINUTE;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return sendJson(res, 405, { error: "Use POST to send a message." });
+  }
+
+  const body =
+    typeof req.body === "string"
+      ? (() => {
+          try {
+            return JSON.parse(req.body);
+          } catch {
+            return null;
+          }
+        })()
+      : req.body;
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return sendJson(res, 400, { error: "The request body must be valid JSON." });
+  }
+
+  if (JSON.stringify(body).length > MAX_REQUEST_LENGTH || !isValidMessages(body.messages)) {
+    return sendJson(res, 400, {
+      error: "Please send a message under 2,000 characters and keep the conversation brief.",
+    });
+  }
+
+  const expectedCode = process.env.RICKY_ACCESS_CODE;
+  if (!expectedCode) {
+    return sendJson(res, 503, { error: "Ricky is not configured yet. Ask the site owner for help." });
+  }
+
+  const suppliedCode = typeof body.accessCode === "string" ? body.accessCode : "";
+  const expectedBuffer = Buffer.from(expectedCode);
+  const suppliedBuffer = Buffer.from(suppliedCode);
+  if (
+    expectedBuffer.length !== suppliedBuffer.length ||
+    !timingSafeEqual(expectedBuffer, suppliedBuffer)
+  ) {
+    return sendJson(res, 401, { error: "That access code wasn’t recognized." });
+  }
+
+  const ip = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || "unknown";
+  if (isRateLimited(ip)) {
+    return sendJson(res, 429, { error: "That’s a lot of messages at once. Please wait a minute." });
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return sendJson(res, 503, { error: "The AI service is not configured yet. Ask the site owner for help." });
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are Ricky, a friendly, patient everyday assistant. Help with general questions, writing, and planning. Be clear, practical, and kind. If you are unsure, say so. Do not claim to be a human or to have taken actions outside this chat.",
+          },
+          ...body.messages,
+        ],
+        max_tokens: 600,
+      }),
+    });
+  } catch (error) {
+    console.error("Could not reach the AI service:", error.message);
+    return sendJson(res, 502, { error: "Ricky couldn’t reach the AI service. Please try again." });
+  }
+
+  if (!upstream.ok) {
+    console.error("AI service returned HTTP", upstream.status);
+    return sendJson(res, 502, { error: "Ricky couldn’t get an answer just now. Please try again." });
+  }
+
+  let result;
+  try {
+    result = await upstream.json();
+  } catch {
+    return sendJson(res, 502, { error: "Ricky received an invalid response. Please try again." });
+  }
+
+  const reply = result.choices?.[0]?.message?.content;
+  if (typeof reply !== "string" || !reply.trim()) {
+    return sendJson(res, 502, { error: "Ricky didn’t receive a usable answer. Please try again." });
+  }
+
+  return sendJson(res, 200, { reply: reply.trim() });
+}
