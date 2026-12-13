@@ -19,6 +19,14 @@ Use Node.js 20 or newer:
 
 ```sh
 npm test
+npm run dev
+```
+
+The preview runs at `http://127.0.0.1:4173`. Set `OPENAI_API_KEY` and
+`RICKY_ACCESS_CODE` in the local environment to enable live chat responses:
+
+```sh
+OPENAI_API_KEY="your-key" RICKY_ACCESS_CODE="your-private-code" npm run dev
 ```
 
 The serverless API expects the hosting platform to provide the `OPENAI_API_KEY` and `RICKY_ACCESS_CODE` environment variables. The API also limits message length, conversation size, and response length.
