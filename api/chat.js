@@ -36,6 +36,10 @@ function isValidMessages(messages) {
 }
 
 function isRateLimited(ip, now = Date.now()) {
+  for (const [key, current] of requestCounts) {
+    if (now - current.startedAt >= 60_000) requestCounts.delete(key);
+  }
+
   const current = requestCounts.get(ip);
   if (!current || now - current.startedAt >= 60_000) {
     requestCounts.set(ip, { startedAt: now, count: 1 });
@@ -87,7 +91,13 @@ export default async function handler(req, res) {
     return sendJson(res, 401, { error: "That access code wasn’t recognized." });
   }
 
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || "unknown";
+  const forwardedFor = req.headers["x-forwarded-for"];
+  const forwardedIp = Array.isArray(forwardedFor)
+    ? forwardedFor[0]
+    : typeof forwardedFor === "string"
+      ? forwardedFor.split(",")[0]
+      : "";
+  const ip = forwardedIp?.trim() || "unknown";
   if (isRateLimited(ip)) {
     return sendJson(res, 429, { error: "That’s a lot of messages at once. Please wait a minute." });
   }

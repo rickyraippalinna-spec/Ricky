@@ -30,6 +30,7 @@ async function sendMessage(content) {
   input.value = "";
   input.style.height = "40px";
   sendButton.disabled = true;
+  form.setAttribute("aria-busy", "true");
   const pending = addMessage("assistant", "Thinking...", "pending");
 
   try {
@@ -66,6 +67,7 @@ async function sendMessage(content) {
     history.pop();
   } finally {
     sendButton.disabled = false;
+    form.removeAttribute("aria-busy");
     input.focus();
   }
 }

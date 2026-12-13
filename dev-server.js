@@ -16,7 +16,19 @@ const contentTypes = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
+  ".txt": "text/plain; charset=utf-8",
+  ".ico": "image/x-icon",
 };
+
+function setSecurityHeaders(res) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'self'",
+  );
+}
 
 async function serveStatic(req, res) {
   const pathname = new URL(req.url, `http://${req.headers.host || "localhost"}`).pathname;
@@ -63,7 +75,25 @@ async function parseRequestBody(req) {
 }
 
 const server = createServer(async (req, res) => {
+  setSecurityHeaders(res);
   const pathname = new URL(req.url, `http://${req.headers.host || "localhost"}`).pathname;
+
+  if (pathname === "/api/health") {
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      res.statusCode = 405;
+      res.end("Method not allowed");
+      return;
+    }
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(JSON.stringify({
+      ok: true,
+      chatConfigured: Boolean(process.env.OPENAI_API_KEY && process.env.RICKY_ACCESS_CODE),
+    }));
+    return;
+  }
 
   if (pathname === "/api/chat") {
     if (req.method === "POST") {

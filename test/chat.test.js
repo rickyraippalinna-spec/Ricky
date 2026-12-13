@@ -102,3 +102,39 @@ test("rejects consecutive messages from the same role", async () => {
   );
   assert.equal(res.statusCode, 400);
 });
+
+test("reports missing AI configuration", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  delete process.env.OPENAI_API_KEY;
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.4" },
+      body: { accessCode: "private", messages: [{ role: "user", content: "Hi" }] },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.error, "The AI service is not configured yet. Ask the site owner for help.");
+});
+
+test("handles an upstream service failure", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  process.env.OPENAI_API_KEY = "server-secret";
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 401,
+  });
+
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.5" },
+      body: { accessCode: "private", messages: [{ role: "user", content: "Hi" }] },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 502);
+});
