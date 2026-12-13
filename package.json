@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js"
   },
   "engines": {
     "node": ">=20"
