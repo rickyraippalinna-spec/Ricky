@@ -111,6 +111,14 @@ button {
   background: #7d9d68;
 }
 
+.status.setup-needed .status-dot {
+  background: #c28a36;
+}
+
+.status.unavailable .status-dot {
+  background: #b85d52;
+}
+
 .conversation {
   display: flex;
   flex: 1;

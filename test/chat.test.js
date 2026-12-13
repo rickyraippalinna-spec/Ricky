@@ -1,6 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import handler from "../api/chat.js";
+import healthHandler from "../api/health.js";
 
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.OPENAI_API_KEY;
@@ -25,6 +26,32 @@ afterEach(() => {
   else process.env.OPENAI_API_KEY = originalApiKey;
   if (originalAccessCode === undefined) delete process.env.RICKY_ACCESS_CODE;
   else process.env.RICKY_ACCESS_CODE = originalAccessCode;
+});
+
+test("reports whether chat is configured without exposing secrets", () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  process.env.OPENAI_API_KEY = "server-secret";
+  const res = createResponse();
+  healthHandler({ method: "GET" }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { ok: true, chatConfigured: true });
+  assert.equal(JSON.stringify(res.body).includes("server-secret"), false);
+});
+
+test("reports chat as unconfigured when required credentials are missing", () => {
+  delete process.env.OPENAI_API_KEY;
+  process.env.RICKY_ACCESS_CODE = "private";
+  const res = createResponse();
+  healthHandler({ method: "GET" }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { ok: true, chatConfigured: false });
+});
+
+test("allows only GET requests to the health endpoint", () => {
+  const res = createResponse();
+  healthHandler({ method: "POST" }, res);
+  assert.equal(res.statusCode, 405);
+  assert.equal(res.headers.Allow, "GET");
 });
 
 test("rejects non-POST requests", async () => {

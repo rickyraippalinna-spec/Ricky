@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import chatHandler from "./api/chat.js";
+import healthHandler from "./api/health.js";
 
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || "127.0.0.1";
@@ -79,20 +80,7 @@ const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, `http://${req.headers.host || "localhost"}`).pathname;
 
   if (pathname === "/api/health") {
-    if (req.method !== "GET") {
-      res.setHeader("Allow", "GET");
-      res.statusCode = 405;
-      res.end("Method not allowed");
-      return;
-    }
-    res.statusCode = 200;
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "no-store");
-    res.end(JSON.stringify({
-      ok: true,
-      chatConfigured: Boolean(process.env.OPENAI_API_KEY && process.env.RICKY_ACCESS_CODE),
-    }));
-    return;
+    return healthHandler(req, res);
   }
 
   if (pathname === "/api/chat") {
