@@ -13,7 +13,11 @@ const history = loadHistory();
 
 async function updateServiceStatus() {
   try {
-    const response = await fetch("/api/health");
+    const healthUrl =
+      window.location.hostname.endsWith("github.io")
+        ? "./api/health.json"
+        : "./api/health";
+    const response = await fetch(healthUrl);
     if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}`);
     const result = await response.json();
     if (typeof result.chatConfigured !== "boolean") {
@@ -23,10 +27,12 @@ async function updateServiceStatus() {
     serviceStatus.classList.toggle("setup-needed", !result.chatConfigured);
     serviceStatus.classList.toggle("ready", result.chatConfigured);
     serviceStatusText.textContent = result.chatConfigured ? "Configuration ready" : "Setup needed";
+    sendButton.disabled = !result.chatConfigured;
   } catch (error) {
     console.warn("Could not check Ricky's configuration.", error);
     serviceStatus.classList.add("unavailable");
     serviceStatusText.textContent = "Status unavailable";
+    sendButton.disabled = true;
   }
 }
 
@@ -101,7 +107,7 @@ async function sendMessage(content, { retry = false } = {}) {
   const pending = addMessage("assistant", "Thinking...", "pending");
 
   try {
-    const response = await fetch("/api/chat", {
+    const response = await fetch("./api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
