@@ -18,7 +18,10 @@
           <span>ricky</span>
         </a>
         <div class="topbar-actions">
-          <span class="status"><span class="status-dot"></span> Here to help</span>
+          <span class="status" id="service-status" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="service-status-text">Checking setup...</span>
+          </span>
           <button type="button" class="new-chat-button" id="new-chat-button">New chat</button>
         </div>
       </header>

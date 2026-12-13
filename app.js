@@ -4,10 +4,33 @@ const accessCode = document.querySelector("#access-code");
 const sendButton = document.querySelector("#send-button");
 const newChatButton = document.querySelector("#new-chat-button");
 const modeSelect = document.querySelector("#assistant-mode");
+const serviceStatus = document.querySelector("#service-status");
+const serviceStatusText = document.querySelector("#service-status-text");
 const messagesElement = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
 const storageKey = "ricky-conversation";
 const history = loadHistory();
+
+async function updateServiceStatus() {
+  try {
+    const response = await fetch("/api/health");
+    if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}`);
+    const result = await response.json();
+    if (typeof result.chatConfigured !== "boolean") {
+      throw new Error("Health check returned an invalid response");
+    }
+
+    serviceStatus.classList.toggle("setup-needed", !result.chatConfigured);
+    serviceStatus.classList.toggle("ready", result.chatConfigured);
+    serviceStatusText.textContent = result.chatConfigured ? "Configuration ready" : "Setup needed";
+  } catch (error) {
+    console.warn("Could not check Ricky's configuration.", error);
+    serviceStatus.classList.add("unavailable");
+    serviceStatusText.textContent = "Status unavailable";
+  }
+}
+
+updateServiceStatus();
 
 function isValidHistory(value) {
   return (
