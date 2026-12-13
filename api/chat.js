@@ -14,7 +14,7 @@ function sendJson(res, status, body) {
 }
 
 function isValidMessages(messages) {
-  return (
+  if (
     Array.isArray(messages) &&
     messages.length > 0 &&
     messages.length <= MAX_MESSAGES &&
@@ -27,7 +27,12 @@ function isValidMessages(messages) {
         message.content.length <= MAX_MESSAGE_LENGTH,
     ) &&
     messages[0].role === "user"
-  );
+  ) {
+    return messages.every((message, index) => {
+      return index === 0 || message.role !== messages[index - 1].role;
+    });
+  }
+  return false;
 }
 
 function isRateLimited(ip, now = Date.now()) {
@@ -93,6 +98,8 @@ export default async function handler(req, res) {
   }
 
   let upstream;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
     upstream = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -100,6 +107,7 @@ export default async function handler(req, res) {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
+      signal: controller.signal,
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || "gpt-4o-mini",
         messages: [
@@ -116,6 +124,8 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Could not reach the AI service:", error.message);
     return sendJson(res, 502, { error: "Ricky couldn’t reach the AI service. Please try again." });
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (!upstream.ok) {

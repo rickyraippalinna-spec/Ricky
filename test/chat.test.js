@@ -67,3 +67,38 @@ test("keeps the API key server-side and returns the assistant reply", async () =
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body, { reply: "Hello!" });
 });
+
+test("rejects incorrect access codes", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  process.env.OPENAI_API_KEY = "server-secret";
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.2" },
+      body: { accessCode: "wrong", messages: [{ role: "user", content: "Hi" }] },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 401);
+});
+
+test("rejects consecutive messages from the same role", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.3" },
+      body: {
+        accessCode: "private",
+        messages: [
+          { role: "user", content: "Hi" },
+          { role: "user", content: "Again" },
+        ],
+      },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 400);
+});

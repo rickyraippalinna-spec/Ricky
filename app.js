@@ -18,6 +18,11 @@ function addMessage(role, content, className = "") {
 async function sendMessage(content) {
   const text = content.trim();
   if (!text || sendButton.disabled) return;
+  if (!accessCode.value.trim()) {
+    accessCode.reportValidity();
+    accessCode.focus();
+    return;
+  }
 
   welcome.hidden = true;
   addMessage("user", text);
@@ -36,15 +41,24 @@ async function sendMessage(content) {
         messages: history.slice(-12),
       }),
     });
-    const result = await response.json();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error("Ricky returned an invalid response. Please try again.");
+    }
 
     if (!response.ok) {
       throw new Error(result.error || "Ricky couldn’t answer just now. Please try again.");
     }
 
-    pending.textContent = result.reply;
+    if (typeof result.reply !== "string" || !result.reply.trim()) {
+      throw new Error("Ricky didn’t return a usable answer. Please try again.");
+    }
+
+    pending.textContent = result.reply.trim();
     pending.classList.remove("pending");
-    history.push({ role: "assistant", content: result.reply });
+    history.push({ role: "assistant", content: result.reply.trim() });
   } catch (error) {
     pending.textContent = error.message || "Connection error. Please try again.";
     pending.classList.remove("pending");
