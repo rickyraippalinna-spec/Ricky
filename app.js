@@ -2,9 +2,47 @@ const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message-input");
 const accessCode = document.querySelector("#access-code");
 const sendButton = document.querySelector("#send-button");
+const newChatButton = document.querySelector("#new-chat-button");
+const modeSelect = document.querySelector("#assistant-mode");
 const messagesElement = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
-const history = [];
+const storageKey = "ricky-conversation";
+const history = loadHistory();
+
+function isValidHistory(value) {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= 12 &&
+    value[0]?.role === "user" &&
+    value.every(
+      (message, index) =>
+        message &&
+        (message.role === "user" || message.role === "assistant") &&
+        typeof message.content === "string" &&
+        message.content.trim().length > 0 &&
+        (index === 0 || message.role !== value[index - 1].role),
+    )
+  );
+}
+
+function loadHistory() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+    return isValidHistory(saved) ? saved : [];
+  } catch (error) {
+    console.warn("Could not restore the conversation from this browser session.", error);
+    return [];
+  }
+}
+
+function saveHistory() {
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-12)));
+  } catch (error) {
+    console.warn("Could not save the conversation to this browser session.", error);
+  }
+}
 
 function addMessage(role, content, className = "") {
   const message = document.createElement("div");
@@ -14,6 +52,9 @@ function addMessage(role, content, className = "") {
   message.scrollIntoView({ behavior: "smooth", block: "nearest" });
   return message;
 }
+
+for (const message of history) addMessage(message.role, message.content);
+if (history.length) welcome.hidden = true;
 
 async function sendMessage(content) {
   const text = content.trim();
@@ -30,6 +71,7 @@ async function sendMessage(content) {
   input.value = "";
   input.style.height = "40px";
   sendButton.disabled = true;
+  newChatButton.disabled = true;
   form.setAttribute("aria-busy", "true");
   const pending = addMessage("assistant", "Thinking...", "pending");
 
@@ -39,6 +81,7 @@ async function sendMessage(content) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         accessCode: accessCode.value,
+        mode: modeSelect.value,
         messages: history.slice(-12),
       }),
     });
@@ -60,6 +103,7 @@ async function sendMessage(content) {
     pending.textContent = result.reply.trim();
     pending.classList.remove("pending");
     history.push({ role: "assistant", content: result.reply.trim() });
+    saveHistory();
   } catch (error) {
     pending.textContent = error.message || "Connection error. Please try again.";
     pending.classList.remove("pending");
@@ -67,6 +111,7 @@ async function sendMessage(content) {
     history.pop();
   } finally {
     sendButton.disabled = false;
+    newChatButton.disabled = false;
     form.removeAttribute("aria-busy");
     input.focus();
   }
@@ -80,6 +125,27 @@ form.addEventListener("submit", (event) => {
 input.addEventListener("input", () => {
   input.style.height = "40px";
   input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
+});
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+newChatButton.addEventListener("click", () => {
+  if (sendButton.disabled) return;
+  history.length = 0;
+  messagesElement.replaceChildren();
+  welcome.hidden = false;
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch (error) {
+    console.warn("Could not clear the saved conversation from this browser session.", error);
+  }
+  input.value = "";
+  input.focus();
 });
 
 document.querySelectorAll("[data-prompt]").forEach((button) => {

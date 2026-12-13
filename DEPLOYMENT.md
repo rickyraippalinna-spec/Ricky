@@ -31,4 +31,6 @@ OPENAI_API_KEY="your-key" RICKY_ACCESS_CODE="your-private-code" npm run dev
 
 The serverless API expects the hosting platform to provide the `OPENAI_API_KEY` and `RICKY_ACCESS_CODE` environment variables. The API also limits message length, conversation size, and response length.
 
+Ricky offers everyday, writing, planning, and learning modes. Recent conversation messages are stored in the browser's session storage so they survive a page refresh in the same tab; the access code is not stored. Use **New chat** to clear the conversation.
+
 Ricky is a separate application; it cannot access this ChatGPT conversation or act as this assistant. Avoid entering sensitive personal information in it, and verify important answers.

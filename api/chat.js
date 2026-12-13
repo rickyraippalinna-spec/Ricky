@@ -5,6 +5,12 @@ const MAX_MESSAGE_LENGTH = 2000;
 const MAX_REQUEST_LENGTH = 12000;
 const MAX_REQUESTS_PER_MINUTE = 12;
 const requestCounts = new Map();
+const ASSISTANT_MODES = {
+  general: "Answer naturally and helpfully.",
+  writing: "Focus on writing, editing, and wording. Preserve the user's intended meaning and offer a polished draft.",
+  planning: "Turn goals into clear, realistic steps. Ask a focused question if an important constraint is missing.",
+  learning: "Teach in plain language, build explanations step by step, and use a short example when useful.",
+};
 
 function sendJson(res, status, body) {
   res.statusCode = status;
@@ -76,6 +82,10 @@ export default async function handler(req, res) {
     });
   }
 
+  if (body.mode !== undefined && !Object.hasOwn(ASSISTANT_MODES, body.mode)) {
+    return sendJson(res, 400, { error: "Choose a supported assistant mode." });
+  }
+
   const expectedCode = process.env.RICKY_ACCESS_CODE;
   if (!expectedCode) {
     return sendJson(res, 503, { error: "Ricky is not configured yet. Ask the site owner for help." });
@@ -123,8 +133,10 @@ export default async function handler(req, res) {
         messages: [
           {
             role: "system",
-            content:
-              "You are Ricky, a friendly, patient everyday assistant. Help with general questions, writing, and planning. Be clear, practical, and kind. If you are unsure, say so. Do not claim to be a human or to have taken actions outside this chat.",
+            content: [
+              "You are Ricky, a friendly, patient everyday assistant. Be clear, practical, and kind. If you are unsure, say so. Do not claim to be a human or to have taken actions outside this chat.",
+              ASSISTANT_MODES[body.mode || "general"],
+            ].join(" "),
           },
           ...body.messages,
         ],

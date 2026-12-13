@@ -138,3 +138,47 @@ test("handles an upstream service failure", async () => {
   );
   assert.equal(res.statusCode, 502);
 });
+
+test("rejects unsupported assistant modes", async () => {
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: {},
+      body: {
+        accessCode: "private",
+        mode: "admin",
+        messages: [{ role: "user", content: "Hi" }],
+      },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 400);
+});
+
+test("applies the selected assistant mode", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  process.env.OPENAI_API_KEY = "server-secret";
+  globalThis.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    assert.match(request.messages[0].content, /step by step/);
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: "A clear explanation." } }] }),
+    };
+  };
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.6" },
+      body: {
+        accessCode: "private",
+        mode: "learning",
+        messages: [{ role: "user", content: "Explain this." }],
+      },
+    },
+    res,
+  );
+  assert.equal(res.statusCode, 200);
+});

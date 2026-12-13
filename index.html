@@ -17,7 +17,10 @@
           <span class="brand-mark" aria-hidden="true">r</span>
           <span>ricky</span>
         </a>
-        <span class="status"><span class="status-dot"></span> Here to help</span>
+        <div class="topbar-actions">
+          <span class="status"><span class="status-dot"></span> Here to help</span>
+          <button type="button" class="new-chat-button" id="new-chat-button">New chat</button>
+        </div>
       </header>
 
       <section class="conversation" aria-labelledby="welcome-title">
@@ -37,6 +40,13 @@
       <section class="composer-area" aria-label="Send a message">
         <label class="access-label" for="access-code">Private access code</label>
         <input id="access-code" class="access-code" type="password" autocomplete="off" placeholder="Enter the access code" aria-describedby="privacy-note" required>
+        <label class="access-label" for="assistant-mode">Assistant mode</label>
+        <select id="assistant-mode" class="assistant-mode">
+          <option value="general">Everyday help</option>
+          <option value="writing">Writing and editing</option>
+          <option value="planning">Planning and tasks</option>
+          <option value="learning">Explain and learn</option>
+        </select>
         <form class="composer" id="chat-form">
           <label class="visually-hidden" for="message-input">Your message</label>
           <textarea id="message-input" rows="1" maxlength="2000" placeholder="Message Ricky..." required></textarea>
@@ -44,6 +54,7 @@
             <span aria-hidden="true">↑</span>
           </button>
         </form>
+        <p class="keyboard-hint">Enter to send · Shift + Enter for a new line</p>
         <p class="fine-print" id="privacy-note">Your conversation stays in this browser session. Avoid sharing passwords or sensitive personal information.</p>
         <p class="fine-print">Ricky can make mistakes. Check important information.</p>
       </section>
