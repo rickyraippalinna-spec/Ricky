@@ -56,7 +56,7 @@ function addMessage(role, content, className = "") {
 for (const message of history) addMessage(message.role, message.content);
 if (history.length) welcome.hidden = true;
 
-async function sendMessage(content) {
+async function sendMessage(content, { retry = false } = {}) {
   const text = content.trim();
   if (!text || sendButton.disabled) return;
   if (!accessCode.value.trim()) {
@@ -65,8 +65,10 @@ async function sendMessage(content) {
     return;
   }
 
-  welcome.hidden = true;
-  addMessage("user", text);
+  if (!retry) {
+    welcome.hidden = true;
+    addMessage("user", text);
+  }
   history.push({ role: "user", content: text });
   input.value = "";
   input.style.height = "40px";
@@ -108,6 +110,15 @@ async function sendMessage(content) {
     pending.textContent = error.message || "Connection error. Please try again.";
     pending.classList.remove("pending");
     pending.classList.add("error");
+    const retryButton = document.createElement("button");
+    retryButton.type = "button";
+    retryButton.className = "retry-button";
+    retryButton.textContent = "Try again";
+    retryButton.addEventListener("click", () => {
+      pending.remove();
+      sendMessage(text, { retry: true });
+    });
+    pending.append(retryButton);
     history.pop();
   } finally {
     sendButton.disabled = false;
