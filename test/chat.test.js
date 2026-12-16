@@ -4,6 +4,8 @@ import handler from "../api/chat.js";
 import healthHandler from "../api/health.js";
 
 const originalFetch = globalThis.fetch;
+const originalSetTimeout = globalThis.setTimeout;
+const originalClearTimeout = globalThis.clearTimeout;
 const originalApiKey = process.env.OPENAI_API_KEY;
 const originalAccessCode = process.env.RICKY_ACCESS_CODE;
 
@@ -22,6 +24,8 @@ function createResponse() {
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  globalThis.setTimeout = originalSetTimeout;
+  globalThis.clearTimeout = originalClearTimeout;
   if (originalApiKey === undefined) delete process.env.OPENAI_API_KEY;
   else process.env.OPENAI_API_KEY = originalApiKey;
   if (originalAccessCode === undefined) delete process.env.RICKY_ACCESS_CODE;
@@ -164,6 +168,42 @@ test("handles an upstream service failure", async () => {
     res,
   );
   assert.equal(res.statusCode, 502);
+});
+
+test("keeps the upstream timeout active while reading the response body", async () => {
+  process.env.RICKY_ACCESS_CODE = "private";
+  process.env.OPENAI_API_KEY = "server-secret";
+  let timeoutCallback;
+  let timeoutCleared = false;
+  globalThis.setTimeout = (callback) => {
+    timeoutCallback = callback;
+    return 1;
+  };
+  globalThis.clearTimeout = (timer) => {
+    if (timer === 1) timeoutCleared = true;
+  };
+  globalThis.fetch = async (_url, options) => ({
+    ok: true,
+    json: async () => {
+      assert.equal(timeoutCleared, false);
+      timeoutCallback();
+      assert.equal(options.signal.aborted, true);
+      throw Object.assign(new Error("The response body timed out."), { name: "AbortError" });
+    },
+  });
+
+  const res = createResponse();
+  await handler(
+    {
+      method: "POST",
+      headers: { "x-forwarded-for": "127.0.0.7" },
+      body: { accessCode: "private", messages: [{ role: "user", content: "Hi" }] },
+    },
+    res,
+  );
+  assert.equal(timeoutCleared, true);
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.body.error, "Ricky couldn’t reach the AI service. Please try again.");
 });
 
 test("rejects unsupported assistant modes", async () => {
