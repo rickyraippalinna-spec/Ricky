@@ -13,6 +13,8 @@ GitHub Pages only serves static files and cannot securely run Ricky's API functi
 
 An OpenAI API key and API billing are separate from a ChatGPT subscription. Create and manage the key in the OpenAI platform account that will pay for usage. Never expose it in browser code.
 
+The static preview workflow uses the repository's `GITHUB_TOKEN` only for deployment. Before its first run, enable GitHub Pages in the repository's **Settings → Pages** and set the publishing source to **GitHub Actions**. The workflow token cannot enable Pages for a repository that has not been configured yet.
+
 ## Local checks
 
 Use Node.js 20 or newer:
