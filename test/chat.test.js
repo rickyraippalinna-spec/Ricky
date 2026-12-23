@@ -76,6 +76,9 @@ test("keeps the API key server-side and returns the assistant reply", async () =
   globalThis.fetch = async (url, options) => {
     assert.equal(url, "https://api.openai.com/v1/chat/completions");
     assert.equal(options.headers.Authorization, "Bearer server-secret");
+    const request = JSON.parse(options.body);
+    assert.equal(request.max_completion_tokens, 2000);
+    assert.equal("max_tokens" in request, false);
     return {
       ok: true,
       json: async () => ({ choices: [{ message: { content: "Hello!" } }] }),

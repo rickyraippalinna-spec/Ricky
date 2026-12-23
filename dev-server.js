@@ -1,12 +1,12 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { extname, resolve, sep } from "node:path";
 import chatHandler from "./api/chat.js";
 import healthHandler from "./api/health.js";
 
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || "127.0.0.1";
-const root = process.cwd();
+const root = resolve(process.cwd());
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -20,6 +20,7 @@ const contentTypes = {
   ".txt": "text/plain; charset=utf-8",
   ".ico": "image/x-icon",
 };
+const REQUEST_TOO_LARGE = Symbol("REQUEST_TOO_LARGE");
 
 function setSecurityHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -34,10 +35,9 @@ function setSecurityHeaders(res) {
 async function serveStatic(req, res) {
   const pathname = new URL(req.url, `http://${req.headers.host || "localhost"}`).pathname;
   const requestedPath = pathname === "/" ? "/index.html" : pathname;
-  const relativePath = normalize(requestedPath).replace(/^[/\\]+/, "");
-  const filePath = join(root, relativePath);
+  const filePath = resolve(root, `.${requestedPath}`);
 
-  if (!filePath.startsWith(root)) {
+  if (filePath !== root && !filePath.startsWith(`${root}${sep}`)) {
     res.statusCode = 403;
     res.end("Forbidden");
     return;
@@ -63,7 +63,7 @@ async function parseRequestBody(req) {
   let length = 0;
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > 12000) return null;
+    if (length > 12000) return REQUEST_TOO_LARGE;
     chunks.push(chunk);
   }
   if (chunks.length === 0) return undefined;
@@ -86,6 +86,12 @@ const server = createServer(async (req, res) => {
   if (pathname === "/api/chat") {
     if (req.method === "POST") {
       req.body = await parseRequestBody(req);
+      if (req.body === REQUEST_TOO_LARGE) {
+        res.statusCode = 413;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: "The request body is too large." }));
+        return;
+      }
     }
     return chatHandler(req, res);
   }

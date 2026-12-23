@@ -19,6 +19,14 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function getRequestLength(body) {
+  try {
+    return JSON.stringify(body).length;
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}
+
 function isValidMessages(messages) {
   if (
     Array.isArray(messages) &&
@@ -76,7 +84,7 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: "The request body must be valid JSON." });
   }
 
-  if (JSON.stringify(body).length > MAX_REQUEST_LENGTH || !isValidMessages(body.messages)) {
+  if (getRequestLength(body) > MAX_REQUEST_LENGTH || !isValidMessages(body.messages)) {
     return sendJson(res, 400, {
       error: "Please send a message under 2,000 characters and keep the conversation brief.",
     });
@@ -87,7 +95,7 @@ export default async function handler(req, res) {
   }
 
   const expectedCode = process.env.RICKY_ACCESS_CODE;
-  if (!expectedCode) {
+  if (!expectedCode?.trim()) {
     return sendJson(res, 503, { error: "Ricky is not configured yet. Ask the site owner for help." });
   }
 
@@ -112,7 +120,7 @@ export default async function handler(req, res) {
     return sendJson(res, 429, { error: "That’s a lot of messages at once. Please wait a minute." });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     return sendJson(res, 503, { error: "The AI service is not configured yet. Ask the site owner for help." });
   }
@@ -140,7 +148,7 @@ export default async function handler(req, res) {
           },
           ...body.messages,
         ],
-        max_tokens: 600,
+        max_completion_tokens: 2000,
       }),
     });
   } catch (error) {

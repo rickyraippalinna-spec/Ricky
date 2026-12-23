@@ -9,6 +9,7 @@ const serviceStatusText = document.querySelector("#service-status-text");
 const messagesElement = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
 const storageKey = "ricky-conversation";
+let chatConfigured = false;
 const history = loadHistory();
 
 async function updateServiceStatus() {
@@ -27,11 +28,13 @@ async function updateServiceStatus() {
     serviceStatus.classList.toggle("setup-needed", !result.chatConfigured);
     serviceStatus.classList.toggle("ready", result.chatConfigured);
     serviceStatusText.textContent = result.chatConfigured ? "Configuration ready" : "Setup needed";
-    sendButton.disabled = !result.chatConfigured;
+    chatConfigured = result.chatConfigured;
+    sendButton.disabled = !chatConfigured;
   } catch (error) {
     console.warn("Could not check Ricky's configuration.", error);
     serviceStatus.classList.add("unavailable");
     serviceStatusText.textContent = "Status unavailable";
+    chatConfigured = false;
     sendButton.disabled = true;
   }
 }
@@ -87,7 +90,7 @@ if (history.length) welcome.hidden = true;
 
 async function sendMessage(content, { retry = false } = {}) {
   const text = content.trim();
-  if (!text || sendButton.disabled) return;
+  if (!text || !chatConfigured || sendButton.disabled) return;
   if (!accessCode.value.trim()) {
     accessCode.reportValidity();
     accessCode.focus();
@@ -150,7 +153,7 @@ async function sendMessage(content, { retry = false } = {}) {
     pending.append(retryButton);
     history.pop();
   } finally {
-    sendButton.disabled = false;
+    sendButton.disabled = !chatConfigured;
     newChatButton.disabled = false;
     form.removeAttribute("aria-busy");
     input.focus();
