@@ -14,7 +14,10 @@ export default function handler(req, res) {
   res.end(
     JSON.stringify({
       ok: true,
-      chatConfigured: Boolean(process.env.OPENAI_API_KEY && process.env.RICKY_ACCESS_CODE),
+      chatConfigured: Boolean(
+        process.env.OPENAI_API_KEY?.trim() &&
+        process.env.RICKY_ACCESS_CODE?.trim(),
+      ),
     }),
   );
 }
