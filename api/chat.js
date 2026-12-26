@@ -126,6 +126,7 @@ export default async function handler(req, res) {
   }
 
   let upstream;
+  let result;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
@@ -151,23 +152,22 @@ export default async function handler(req, res) {
         max_completion_tokens: 2000,
       }),
     });
+    if (!upstream.ok) {
+      console.error("AI service returned HTTP", upstream.status);
+      return sendJson(res, 502, { error: "Ricky couldn’t get an answer just now. Please try again." });
+    }
+
+    try {
+      result = await upstream.json();
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+      return sendJson(res, 502, { error: "Ricky received an invalid response. Please try again." });
+    }
   } catch (error) {
     console.error("Could not reach the AI service:", error.message);
     return sendJson(res, 502, { error: "Ricky couldn’t reach the AI service. Please try again." });
   } finally {
     clearTimeout(timeout);
-  }
-
-  if (!upstream.ok) {
-    console.error("AI service returned HTTP", upstream.status);
-    return sendJson(res, 502, { error: "Ricky couldn’t get an answer just now. Please try again." });
-  }
-
-  let result;
-  try {
-    result = await upstream.json();
-  } catch {
-    return sendJson(res, 502, { error: "Ricky received an invalid response. Please try again." });
   }
 
   const reply = result.choices?.[0]?.message?.content;
